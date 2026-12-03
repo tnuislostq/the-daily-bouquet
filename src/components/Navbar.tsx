@@ -36,8 +36,28 @@ export function Navbar() {
   } = useShop();
 
   const [query, setQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [results, setResults] = useState<Product[]>([]);
   const [searchFocused, setSearchFocused] = useState(false);
+
+  const TRENDING_SEARCHES = [
+    "Midnight Roses",
+    "Truffle Cake",
+    "Orchids",
+    "Jade Bonsai",
+    "Luxury Hamper",
+  ];
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("tdb_recent_searches_v1") || "[]"
+      ) as string[];
+      if (Array.isArray(saved)) setRecentSearches(saved.slice(0, 4));
+    } catch {
+      // ignore
+    }
+  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedMobileTab, setExpandedMobileTab] = useState<string | null>("birthday");
   const [activeMegaId, setActiveMegaId] = useState<string | null>(null);
@@ -84,11 +104,27 @@ export function Navbar() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  const saveAndRunSearch = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setSearchFocused(false);
+    setQuery(clean);
+    const updated = [
+      clean,
+      ...recentSearches.filter((s) => s.toLowerCase() !== clean.toLowerCase()),
+    ].slice(0, 4);
+    setRecentSearches(updated);
+    try {
+      localStorage.setItem("tdb_recent_searches_v1", JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    router.push(`/?search=${encodeURIComponent(clean)}#catalog`);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!query.trim()) return;
-    setSearchFocused(false);
-    router.push(`/?search=${encodeURIComponent(query.trim())}#catalog`);
+    saveAndRunSearch(query);
   };
 
   const openMega = (id: string) => {
@@ -108,6 +144,7 @@ export function Navbar() {
   );
 
   return (
+    <>
     <header
       className={`sticky top-0 z-40 w-full bg-[#FAF7F2]/95 backdrop-blur-md transition-shadow duration-300 ${
         scrolled ? "shadow-md" : "border-b border-[#E5DDD0]"
@@ -116,12 +153,12 @@ export function Navbar() {
       {/* Top Charcoal Editorial Announcement Bar */}
       <div className="bg-[#1C2320] text-[#FAF7F2] text-xs sm:text-[13px]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-9 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 truncate">
+          <div className="flex items-center gap-2 min-w-0">
             <span className="inline-block h-2 w-2 rounded-full bg-[#C86446] shrink-0 animate-pulse" />
             <span className="truncate font-medium">
-              2-Hour Express &amp; Midnight Delivery • Use{" "}
+              2-Hr Express • Code{" "}
               <span className="text-[#F5E4DC] font-semibold">EMERALD10</span>{" "}
-              for 10% off your first bouquet
+              for 10% off
             </span>
           </div>
           <div className="hidden md:flex items-center gap-5 shrink-0 text-[#FAF7F2]/85">
@@ -152,13 +189,13 @@ export function Navbar() {
 
       {/* Main Warm Ivory Header Row */}
       <div className="bg-[#FAF7F2]/95">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 lg:gap-6">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-3 lg:gap-5">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="lg:hidden p-2 rounded-xl text-[#1C2320] hover:bg-[#F3EDE4] transition-colors"
+              className="lg:hidden p-1.5 sm:p-2 rounded-xl text-[#1C2320] hover:bg-[#F3EDE4] transition-colors shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -170,7 +207,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setPincodeModalOpen(true)}
-              className="hidden md:flex items-center gap-2 ml-2 px-3.5 py-1.5 rounded-full border border-[#E5DDD0] bg-white hover:border-[#C86446] text-left transition-all shadow-sm"
+              className="hidden xl:flex items-center gap-2 ml-2 px-3.5 py-1.5 rounded-full border border-[#E5DDD0] bg-white hover:border-[#C86446] text-left transition-all shadow-sm whitespace-nowrap shrink-0"
             >
               <MapPin className="w-4 h-4 text-[#C86446] shrink-0" />
               <div className="leading-tight">
@@ -186,7 +223,7 @@ export function Navbar() {
           </div>
 
           {/* Center: Live Search */}
-          <div ref={searchRef} className="relative flex-1 max-w-xl hidden sm:block">
+          <div ref={searchRef} className="relative flex-1 min-w-[200px] max-w-xl hidden sm:block">
             <form onSubmit={handleSearchSubmit} className="relative">
               <Search className="w-4 h-4 text-[#707B75] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -204,6 +241,47 @@ export function Navbar() {
                 Search
               </button>
             </form>
+
+            {searchFocused && query.trim() === "" && (
+              <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-[#E5DDD0] overflow-hidden z-50 p-4 space-y-3">
+                {recentSearches.length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#6D7E6E] mb-2">
+                      Recent Searches
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {recentSearches.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => saveAndRunSearch(term)}
+                          className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E5DDD0] hover:border-[#C86446] text-xs font-medium text-[#1C2320]"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#C86446] mb-2">
+                    Trending Blooms &amp; Gifts
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TRENDING_SEARCHES.map((term) => (
+                      <button
+                        key={term}
+                        type="button"
+                        onClick={() => saveAndRunSearch(term)}
+                        className="px-3 py-1 rounded-full bg-[#F5E4DC]/70 hover:bg-[#F5E4DC] text-xs font-semibold text-[#1C2320] transition-colors"
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {searchFocused && results.length > 0 && (
               <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-[#E5DDD0] overflow-hidden z-50">
@@ -240,29 +318,29 @@ export function Navbar() {
           </div>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setPincodeModalOpen(true)}
               aria-label="Select delivery pincode"
-              className="md:hidden p-2 rounded-full border border-[#E5DDD0] bg-white text-[#1C2320]"
+              className="xl:hidden p-2 rounded-full border border-[#E5DDD0] bg-white text-[#1C2320] shrink-0"
             >
               <MapPin className="w-4 h-4 text-[#C86446]" />
             </button>
 
             <Link
-              href="/#catalog"
+              href="/?wishlist=1#catalog"
               title="Saved Favorites"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border border-[#E5DDD0] bg-white text-xs font-semibold text-[#1C2320] hover:border-[#C86446] transition-colors"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border border-[#E5DDD0] bg-white text-xs font-semibold text-[#1C2320] hover:border-[#C86446] transition-colors shrink-0"
             >
-              <Heart className="w-4 h-4 text-[#C86446]" />
+              <Heart className={`w-4 h-4 text-[#C86446] ${wishlist.length > 0 ? "fill-[#C86446]" : ""}`} />
               <span>{wishlist.length}</span>
             </Link>
 
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="relative flex items-center gap-2 px-4 py-2 rounded-full bg-[#1C2320] hover:bg-[#C86446] text-white text-sm font-semibold shadow-sm transition-all active:scale-95"
+              className="relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full bg-[#1C2320] hover:bg-[#C86446] text-white text-sm font-semibold shadow-sm transition-all active:scale-95 shrink-0"
             >
               <ShoppingBag className="w-4 h-4" />
               <span className="hidden sm:inline">Bag</span>
@@ -411,15 +489,16 @@ export function Navbar() {
           )}
         </div>
       </div>
+    </header>
 
-      {/* Mobile Navigation Drawer with Accordion Sub-Options */}
+      {/* Mobile Navigation Drawer rendered outside header to avoid backdrop-blur fixed clipping */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative w-80 max-w-[85vw] bg-[#FAF7F2] h-full shadow-2xl flex flex-col">
+          <div className="relative w-80 max-w-[85vw] bg-[#FAF7F2] h-full shadow-2xl flex flex-col z-10">
             <div className="bg-[#1C2320] text-[#FAF7F2] px-5 py-4 flex items-center justify-between">
               <BrandLogo variant="light" size="sm" showTagline={false} />
               <button
@@ -493,6 +572,16 @@ export function Navbar() {
 
               <hr className="my-3 border-[#E5DDD0]" />
               <Link
+                href="/?wishlist=1#catalog"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold text-[#1C2320] hover:bg-[#F3EDE4]"
+              >
+                <span>Saved Favorites</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#F5E4DC] text-[#C86446] text-xs font-bold">
+                  {wishlist.length}
+                </span>
+              </Link>
+              <Link
                 href="/track"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2.5 rounded-lg text-sm font-semibold text-[#C86446] hover:bg-[#F3EDE4]"
@@ -524,6 +613,6 @@ export function Navbar() {
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 }

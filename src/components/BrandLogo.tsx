@@ -13,16 +13,20 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const isLight = variant === "light";
   const boxSize =
-    size === "sm" ? "w-9 h-9" : size === "lg" ? "w-12 h-12" : "w-10 h-10";
+    size === "sm"
+      ? "w-8 h-8 sm:w-9 sm:h-9"
+      : size === "lg"
+      ? "w-12 h-12"
+      : "w-8 h-8 sm:w-10 sm:h-10";
   const titleSize =
     size === "sm"
-      ? "text-lg"
+      ? "text-base sm:text-lg whitespace-nowrap"
       : size === "lg"
-      ? "text-3xl"
-      : "text-xl sm:text-2xl";
+      ? "text-2xl sm:text-3xl whitespace-nowrap"
+      : "text-[17px] sm:text-xl lg:text-2xl whitespace-nowrap";
 
   return (
-    <div className="inline-flex items-center gap-2.5 group select-none">
+    <div className="inline-flex items-center gap-2 sm:gap-2.5 group select-none">
       <div
         className={`${boxSize} rounded-2xl flex items-center justify-center relative shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3 shadow-sm ${
           isLight

@@ -34,11 +34,17 @@ export function ProductDetailClient({
   } = useShop();
 
   const [product, setProduct] = useState<Product>(initialProduct);
+  const defaultVariant =
+    initialProduct.variants.find((v) => v.priceDelta === 0) ??
+    initialProduct.variants[0];
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
-    initialProduct.variants[0]?.id ?? ""
+    defaultVariant?.id ?? ""
   );
   const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>([]);
   const [giftMessage, setGiftMessage] = useState("");
+  const [cardTheme, setCardTheme] = useState<"linen" | "blush" | "charcoal">(
+    "linen"
+  );
   const [activeImage, setActiveImage] = useState(initialProduct.image);
 
   // Review form state
@@ -72,6 +78,7 @@ export function ProductDetailClient({
       quantity: 1,
       addOns: selectedAddOns,
       giftMessage: giftMessage.trim() || undefined,
+      cardTheme,
       openDrawer: !goToCheckout,
     });
     if (goToCheckout) {
@@ -179,7 +186,7 @@ export function ProductDetailClient({
               <span className="text-[#1C2320]/70">
                 {product.reviewCount} Verified Reviews
               </span>
-              <span className="text-[#1C2320]/35">â€¢</span>
+              <span className="text-[#1C2320]/35">•</span>
               <span className="text-[#1C2320]">
                 {product.stock > 0 ? `${product.stock} ready today` : "Sold Out"}
               </span>
@@ -211,11 +218,11 @@ export function ProductDetailClient({
               <MapPin className="w-5 h-5 text-[#C86446] shrink-0" />
               <div>
                 <p className="text-xs font-bold text-[#1C2320]">
-                  Delivering to {deliveryLocation?.pincode} â€¢{" "}
+                  Delivering to {deliveryLocation?.pincode} •{" "}
                   {deliveryLocation?.city}
                 </p>
                 <p className="text-xs text-[#1C2320]/75">
-                  Same-Day Cutoff: {product.sameDayCutoff} â€¢ 2-Hour Express &amp;
+                  Same-Day Cutoff: {product.sameDayCutoff} • 2-Hour Express &amp;
                   Midnight Ready
                 </p>
               </div>
@@ -257,7 +264,7 @@ export function ProductDetailClient({
                     <span className="block text-xs text-[#1C2320]/70 mt-0.5">
                       {v.spec}
                     </span>
-                    <span className="block text-xs font-bold text-[#11241D] mt-1">
+                    <span className="block text-xs font-bold text-[#1C2320] mt-1">
                       {formatPrice(Math.max(99, product.price + v.priceDelta))}
                     </span>
                   </button>
@@ -286,7 +293,7 @@ export function ProductDetailClient({
                     }`}
                   >
                     <div>
-                      <p className="text-xs font-bold text-[#11241D]">
+                      <p className="text-xs font-bold text-[#1C2320]">
                         {addon.name}
                       </p>
                       <p className="text-[11px] text-[#1C2320]/70 mt-0.5">
@@ -302,37 +309,113 @@ export function ProductDetailClient({
             </div>
           </div>
 
-          {/* Gift Message */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2320]/75 mb-2">
-              Free Gift Card Message
-            </label>
+          {/* Live Botanical Gift Card Designer */}
+          <div className="rounded-2xl border border-[#E5DDD0] bg-[#FAF7F2] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2320]">
+                Free Printed Greeting Card Studio
+              </label>
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: "linen", label: "Linen" },
+                    { id: "blush", label: "Blush" },
+                    { id: "charcoal", label: "Velvet" },
+                  ] as const
+                ).map((theme) => (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => setCardTheme(theme.id)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                      cardTheme === theme.id
+                        ? "bg-[#1C2320] text-[#FAF7F2] border-[#1C2320]"
+                        : "bg-white text-[#49534E] border-[#E5DDD0]"
+                    }`}
+                  >
+                    {theme.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                {
+                  tag: "Birthday",
+                  text: "Wishing you a year filled with fresh blooms, warm laughter, and unforgettable moments!",
+                },
+                {
+                  tag: "Anniversary",
+                  text: "Here is to every chapter we have bloomed through together. Happy Anniversary!",
+                },
+                {
+                  tag: "Thank You",
+                  text: "A small botanical token to say thank you for always brightening our days.",
+                },
+              ].map((tpl) => (
+                <button
+                  key={tpl.tag}
+                  type="button"
+                  onClick={() => setGiftMessage(tpl.text)}
+                  className="px-2.5 py-1 rounded-full bg-white border border-[#E5DDD0] hover:border-[#C86446] text-[11px] font-medium text-[#1C2320]"
+                >
+                  + {tpl.tag} Note
+                </button>
+              ))}
+            </div>
+
             <textarea
               rows={2}
               value={giftMessage}
               onChange={(e) => setGiftMessage(e.target.value)}
-              placeholder="Write a personal note to be printed on our emerald card..."
-              className="w-full px-4 py-2.5 rounded-2xl border border-[#1C2320]/20 text-sm focus:outline-none focus:border-[#1C2320]"
+              placeholder="Write a personal note to be printed on our signature botanical card..."
+              className="w-full px-4 py-2.5 rounded-xl border border-[#E5DDD0] bg-white text-sm focus:outline-none focus:border-[#C86446]"
             />
+
+            {/* Live Card Preview */}
+            <div
+              className={`rounded-xl p-4 border transition-colors ${
+                cardTheme === "charcoal"
+                  ? "bg-[#1C2320] text-[#FAF7F2] border-[#1C2320]"
+                  : cardTheme === "blush"
+                  ? "bg-[#F5E4DC] text-[#1C2320] border-[#C86446]/30"
+                  : "bg-white text-[#1C2320] border-[#E5DDD0]"
+              }`}
+            >
+              <p className="text-[10px] uppercase tracking-[0.22em] text-[#C86446] font-bold">
+                The Daily Bouquet • Printed Preview
+              </p>
+              <p className="font-serif italic text-base mt-1.5 leading-snug">
+                “
+                {giftMessage.trim() ||
+                  "Thinking of you today — may these fresh blooms bring a quiet smile to your morning."}
+                ”
+              </p>
+            </div>
           </div>
 
           {/* Primary Actions */}
           <div className="flex flex-col sm:flex-row gap-3 pt-1">
             <button
               type="button"
+              disabled={product.stock <= 0}
               onClick={() => handleAdd(false)}
-              className="flex-1 py-3.5 px-6 rounded-full border-2 border-[#1C2320] text-[#1C2320] hover:bg-[#F3EDE4] font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+              className="flex-1 py-3.5 px-6 rounded-full border-2 border-[#1C2320] text-[#1C2320] hover:bg-[#F3EDE4] disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
             >
               <ShoppingBag className="w-4 h-4" />
-              Add to Gift Bag
+              {product.stock <= 0 ? "Sold Out" : "Add to Gift Bag"}
             </button>
             <button
               type="button"
+              disabled={product.stock <= 0}
               onClick={() => handleAdd(true)}
-              className="flex-1 py-3.5 px-6 rounded-full bg-[#C86446] hover:bg-[#AE5034] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg transition-colors"
+              className="flex-1 py-3.5 px-6 rounded-full bg-[#C86446] hover:bg-[#AE5034] disabled:bg-[#707B75] disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg transition-colors"
             >
               <Sparkles className="w-4 h-4" />
-              Buy Now â€¢ {formatPrice(totalPrice)}
+              {product.stock <= 0
+                ? "Currently Unavailable"
+                : `Buy Now • ${formatPrice(totalPrice)}`}
             </button>
           </div>
 
@@ -342,7 +425,7 @@ export function ProductDetailClient({
               <h3 className="font-serif text-base font-bold text-[#1C2320]">
                 About This Arrangement
               </h3>
-              <p className="text-sm text-[#11241D]/85 leading-relaxed mt-1.5">
+              <p className="text-sm text-[#49534E] leading-relaxed mt-1.5">
                 {product.description}
               </p>
             </div>
@@ -351,7 +434,7 @@ export function ProductDetailClient({
                 <ShieldCheck className="w-4 h-4 text-[#C86446]" />
                 Freshness &amp; Care Guide
               </h4>
-              <ul className="space-y-1.5 text-xs text-[#11241D]/80 list-disc pl-4">
+              <ul className="space-y-1.5 text-xs text-[#49534E] list-disc pl-4">
                 {product.careTips.map((tip) => (
                   <li key={tip}>{tip}</li>
                 ))}
@@ -392,9 +475,9 @@ export function ProductDetailClient({
                       {new Date(rev.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <p className="text-sm text-[#11241D]/85">{rev.comment}</p>
+                  <p className="text-sm text-[#49534E]">{rev.comment}</p>
                   <p className="text-xs font-bold text-[#1C2320] mt-2">
-                    {rev.author} â€¢ {rev.city}
+                    {rev.author} • {rev.city}
                   </p>
                 </div>
               ))}
@@ -436,9 +519,9 @@ export function ProductDetailClient({
                 onChange={(e) => setRevRating(Number(e.target.value))}
                 className="w-full px-3.5 py-2 rounded-xl border border-[#1C2320]/20 bg-white text-sm focus:outline-none focus:border-[#1C2320]"
               >
-                <option value={5}>5 Stars â€” Extraordinary</option>
-                <option value={4}>4 Stars â€” Very Fresh</option>
-                <option value={3}>3 Stars â€” Good</option>
+                <option value={5}>5 Stars — Extraordinary</option>
+                <option value={4}>4 Stars — Very Fresh</option>
+                <option value={3}>3 Stars — Good</option>
               </select>
             </div>
             <textarea

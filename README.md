@@ -1,13 +1,11 @@
 # The Daily Bouquet
 
-I created **The Daily Bouquet** for my portfolio to showcase a modern, responsive floral, cake, chocolate, and gifting e-commerce storefront.
-
-## Live Website
-- **Live on Vercel:** https://the-daily-bouquet.vercel.app
+I created **The Daily Bouquet** for my portfolio as a full-stack, responsive online flower, cake, and gifting storefront.
 
 ## What This Website Does
-- **Modern Floral Storefront & Hover Mega-Menus:** Interactive navigation tabs (`Birthday`, `Occasions`, `Anniversary`, `Flowers`, `Cakes & Chocolates`, `Combos & Hampers`, `Plants`) with multi-column dropdown menus (`Must Have`, `For Him & Her`, `By Gift Type`) and spotlight previews.
-- **Custom Logo & Interactive Animations:** Features a bespoke botanical emblem logo, custom spring-trailing cursor follower with click bloom ripples, scroll progress bar, mouse-parallax hero lookbook, marquee ticker, and scroll-reveal product cards.
-- **Product Customizer & Gift Add-Ons:** Browse flowers, cakes, plants, and hampers with arrangement size variants, optional chocolate/plush/vase add-ons, personalized gift card messages, and customer reviews.
-- **Delivery Pincode & Slot Checker:** Check serviceability across postal codes and select Standard, Morning Fresh, 2-Hour Express, or Midnight Surprise delivery slots.
-- **Cart Drawer, Checkout & Order Tracking:** Manage items in a slide-over gift bag, switch INR/USD display currencies, complete express checkout, and follow a 4-stage live order tracking timeline.
+- **Curated Floral & Gifting Storefront:** Browse fresh bouquets, flower-and-cake combos, eggless artisan cakes, indoor plants, and keepsake hampers with live search, trending/recent search shortcuts, category/occasion filtering, shareable "Drop a Hint" wishlists, and currency switching.
+- **Interactive Gift Concierge & Trio Composer:** Match occasions, styles, and budgets in a 3-step concierge quiz or pair bouquets with treats and cards in the custom bundle studio.
+- **Product Customizer & Card Preview Studio:** Choose arrangement sizes, pair optional gift add-ons, design printed gift cards across Linen, Blush, and Velvet themes with live preview, and submit customer reviews.
+- **Delivery Pincode, Countdown & Quick Date Picker:** Check serviceability by pincode with a live dispatch countdown and one-tap Today/Tomorrow slot scheduling.
+- **Express Cart, Checkout & Printable Receipts:** Edit gift notes directly in the slide-over bag, autofill saved delivery addresses, preview UPI QR / card / COD payments, toggle anonymous surprise gifting, and print order receipts.
+- **Live Order Tracking:** Look up an order ID to follow a 4-stage fulfillment timeline from confirmation through florist crafting and delivery.

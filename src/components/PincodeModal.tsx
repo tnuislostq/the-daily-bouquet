@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Clock, MapPin, X } from "lucide-react";
 import { useShop } from "@/context/ShopContext";
 import type { PincodeCheckResult } from "@/types/shop";
@@ -25,6 +25,13 @@ export function PincodeModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<PincodeCheckResult | null>(null);
+
+  useEffect(() => {
+    if (pincodeModalOpen) {
+      if (deliveryLocation?.pincode) setPin(deliveryLocation.pincode);
+      setError("");
+    }
+  }, [pincodeModalOpen, deliveryLocation?.pincode]);
 
   if (!pincodeModalOpen) return null;
 

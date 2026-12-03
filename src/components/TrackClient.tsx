@@ -8,6 +8,7 @@ import {
   Flower2,
   MapPin,
   PackageCheck,
+  Printer,
   Search,
   Truck,
 } from "lucide-react";
@@ -162,15 +163,25 @@ export function TrackClient({
               </h2>
               <p className="text-xs text-white/80 flex items-center gap-1.5 mt-1">
                 <MapPin className="w-3.5 h-3.5 text-[#C86446]" />
-                {order.address}, {order.city} â€“ {order.pincode}
+                {order.address}, {order.city} – {order.pincode}
               </p>
             </div>
-            <div className="sm:text-right">
-              <p className="text-xs text-white/75">Scheduled Slot</p>
-              <p className="text-sm font-semibold">{order.deliveryDate}</p>
-              <p className="text-xs text-[#C86446] font-semibold">
-                {order.deliverySlot}
-              </p>
+            <div className="sm:text-right flex flex-col sm:items-end gap-1.5">
+              <div>
+                <p className="text-xs text-white/75">Scheduled Slot</p>
+                <p className="text-sm font-semibold">{order.deliveryDate}</p>
+                <p className="text-xs text-[#C86446] font-semibold">
+                  {order.deliverySlot}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="no-print inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Receipt
+              </button>
             </div>
           </div>
 
@@ -202,7 +213,7 @@ export function TrackClient({
                     >
                       {step.icon}
                     </div>
-                    <p className="text-xs font-bold text-[#11241D]">
+                    <p className="text-xs font-bold text-[#1C2320]">
                       {step.label}
                     </p>
                   </div>
@@ -225,7 +236,7 @@ export function TrackClient({
                   >
                     <Clock className="w-3.5 h-3.5 text-[#C86446] shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold text-[#11241D]">{h.note}</p>
+                      <p className="font-semibold text-[#1C2320]">{h.note}</p>
                       <p className="text-[#1C2320]/60 mt-0.5">
                         {new Date(h.timestamp).toLocaleString()}
                       </p>
@@ -240,41 +251,64 @@ export function TrackClient({
                 Items in This Gift
               </h3>
               <div className="space-y-2.5">
-                {order.items.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#FAF7F2] border border-[#1C2320]/10"
-                  >
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="w-12 h-12 rounded-xl object-cover"
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-[#11241D]">
-                          {item.name} Ã— {item.quantity}
-                        </p>
-                        <p className="text-[11px] text-[#1C2320]/70">
-                          {item.variantLabel}
-                        </p>
+                {order.items.map((item, idx) => {
+                  const addOnSum = (item.addOns || []).reduce(
+                    (s, a) => s + a.price,
+                    0
+                  );
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#FAF7F2] border border-[#1C2320]/10"
+                    >
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="w-12 h-12 rounded-xl object-cover"
+                        />
+                        <div>
+                          <p className="text-xs font-bold text-[#1C2320]">
+                            {item.name} × {item.quantity}
+                          </p>
+                          <p className="text-[11px] text-[#1C2320]/70">
+                            {item.variantLabel}
+                          </p>
+                          {item.addOns && item.addOns.length > 0 && (
+                            <p className="text-[11px] text-[#C86446] font-medium">
+                              + {item.addOns.map((a) => a.name).join(", ")}
+                            </p>
+                          )}
+                        </div>
                       </div>
+                      <span className="text-xs font-bold text-[#1C2320]">
+                        {formatPrice((item.unitPrice + addOnSum) * item.quantity)}
+                      </span>
                     </div>
-                    <span className="text-xs font-bold text-[#1C2320]">
-                      {formatPrice(item.unitPrice * item.quantity)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
                 <div className="flex justify-between pt-2 text-sm font-bold text-[#1C2320]">
                   <span>Order Total</span>
                   <span>{formatPrice(order.total)}</span>
                 </div>
+                {(order.giftMessage || order.anonymousSurprise) && (
+                  <div className="mt-3 p-3 rounded-xl bg-[#F5E4DC]/65 border border-[#C86446]/25 text-xs text-[#1C2320]">
+                    {order.anonymousSurprise && (
+                      <span className="inline-block px-2 py-0.5 rounded-full bg-[#1C2320] text-[#FAF7F2] text-[10px] font-bold uppercase tracking-wider mb-1">
+                        Anonymous Surprise
+                      </span>
+                    )}
+                    {order.giftMessage && (
+                      <p className="italic">Note: “{order.giftMessage}”</p>
+                    )}
+                  </div>
+                )}
               </div>
               <Link
                 href="/"
-                className="inline-block mt-4 text-xs font-semibold text-[#1C2320] hover:text-[#C86446]"
+                className="no-print inline-block mt-4 text-xs font-semibold text-[#1C2320] hover:text-[#C86446]"
               >
-                â† Send another gift
+                ← Send another gift
               </Link>
             </div>
           </div>

@@ -15,6 +15,7 @@ export interface CartItem {
   quantity: number;
   addOns: AddOnItem[];
   giftMessage?: string;
+  cardTheme?: "linen" | "blush" | "charcoal";
 }
 
 export type CurrencyCode = "INR" | "USD";
@@ -37,10 +38,12 @@ interface ShopContextValue {
       quantity?: number;
       addOns?: AddOnItem[];
       giftMessage?: string;
+      cardTheme?: "linen" | "blush" | "charcoal";
       openDrawer?: boolean;
     }
   ) => void;
   updateQuantity: (key: string, quantity: number) => void;
+  updateCartItemNote: (key: string, giftMessage: string) => void;
   removeFromCart: (key: string) => void;
   clearCart: () => void;
   toggleWishlist: (slug: string) => void;
@@ -130,6 +133,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const addToCart: ShopContextValue["addToCart"] = (product, options) => {
     const variant =
       product.variants.find((v) => v.id === options?.variantId) ??
+      product.variants.find((v) => v.priceDelta === 0) ??
       product.variants[0];
     const addOns = options?.addOns ?? [];
     const addOnSignature = addOns
@@ -149,6 +153,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
                 ...item,
                 quantity: item.quantity + qty,
                 giftMessage: options?.giftMessage ?? item.giftMessage,
+                cardTheme: options?.cardTheme ?? item.cardTheme,
               }
             : item
         );
@@ -169,6 +174,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
           quantity: qty,
           addOns,
           giftMessage: options?.giftMessage,
+          cardTheme: options?.cardTheme ?? "linen",
         },
       ];
     });
@@ -185,6 +191,12 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     }
     setCart((prev) =>
       prev.map((item) => (item.key === key ? { ...item, quantity } : item))
+    );
+  };
+
+  const updateCartItemNote = (key: string, giftMessage: string) => {
+    setCart((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, giftMessage } : item))
     );
   };
 
@@ -229,6 +241,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         setDeliveryLocation,
         addToCart,
         updateQuantity,
+        updateCartItemNote,
         removeFromCart,
         clearCart,
         toggleWishlist,

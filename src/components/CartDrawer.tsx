@@ -1,20 +1,25 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import { ArrowRight, MessageSquareText, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useShop } from "@/context/ShopContext";
 
 export function CartDrawer() {
   const {
     cart,
+    cartCount,
     cartOpen,
     setCartOpen,
     updateQuantity,
+    updateCartItemNote,
     removeFromCart,
     cartSubtotal,
     formatPrice,
   } = useShop();
+
+  const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
 
   if (!cartOpen) return null;
 
@@ -29,7 +34,9 @@ export function CartDrawer() {
         <div className="bg-[#1C2320] text-[#FAF7F2] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5 text-[#C86446]" />
-            <h2 className="font-serif text-xl font-semibold">Your Gift Bag</h2>
+            <h2 className="font-serif text-xl font-semibold">
+              Your Gift Bag ({cartCount})
+            </h2>
           </div>
           <button
             type="button"
@@ -104,10 +111,52 @@ export function CartDrawer() {
                       </p>
                     )}
 
+                    {/* Gift Note Preview / Inline Edit */}
+                    <div className="mt-1.5">
+                      {editingNoteKey === item.key ? (
+                        <div className="flex gap-1.5 mt-1">
+                          <input
+                            type="text"
+                            value={noteDraft}
+                            onChange={(e) => setNoteDraft(e.target.value)}
+                            placeholder="Write card note..."
+                            className="flex-1 px-2.5 py-1 rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] text-xs focus:outline-none focus:border-[#C86446]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateCartItemNote(item.key, noteDraft.trim());
+                              setEditingNoteKey(null);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#1C2320] text-white text-[11px] font-semibold"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingNoteKey(item.key);
+                            setNoteDraft(item.giftMessage || "");
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] text-[#6D7E6E] hover:text-[#C86446] text-left"
+                        >
+                          <MessageSquareText className="w-3 h-3 shrink-0" />
+                          <span className="line-clamp-1">
+                            {item.giftMessage
+                              ? `Note: “${item.giftMessage}” (Edit)`
+                              : "Add free gift card note"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
                     <div className="flex items-center justify-between mt-3">
                       <div className="inline-flex items-center rounded-full border border-[#E5DDD0] bg-[#FAF7F2]">
                         <button
                           type="button"
+                          aria-label={`Decrease quantity of ${item.name}`}
                           onClick={() => updateQuantity(item.key, item.quantity - 1)}
                           className="p-1.5 text-[#1C2320] hover:bg-[#F3EDE4] rounded-l-full"
                         >
@@ -118,6 +167,7 @@ export function CartDrawer() {
                         </span>
                         <button
                           type="button"
+                          aria-label={`Increase quantity of ${item.name}`}
                           onClick={() => updateQuantity(item.key, item.quantity + 1)}
                           className="p-1.5 text-[#1C2320] hover:bg-[#F3EDE4] rounded-r-full"
                         >

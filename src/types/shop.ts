@@ -121,6 +121,8 @@ export interface Order {
   deliveryDate: string;
   deliverySlot: string;
   giftMessage: string;
+  cardTheme?: "linen" | "blush" | "charcoal";
+  anonymousSurprise?: boolean;
   paymentMethod: "upi" | "card" | "cod";
   couponCode?: string;
   subtotal: number;

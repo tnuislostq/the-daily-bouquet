@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 interface Burst {
   id: number;
@@ -9,6 +10,7 @@ interface Burst {
 }
 
 export function CursorFollower() {
+  const pathname = usePathname();
   const ringRef = useRef<HTMLDivElement>(null);
   const auraRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
@@ -18,6 +20,11 @@ export function CursorFollower() {
   const [cursorLabel, setCursorLabel] = useState<string>("");
   const [pressed, setPressed] = useState(false);
   const [bursts, setBursts] = useState<Burst[]>([]);
+
+  useEffect(() => {
+    setCursorLabel("");
+    setHovering(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -102,7 +109,10 @@ export function CursorFollower() {
   if (!enabled) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[9999] overflow-hidden">
+    <div
+      aria-hidden="true"
+      className="no-print pointer-events-none fixed inset-0 z-[9999] overflow-hidden"
+    >
       {/* Soft blush ambient trailing aura */}
       <div
         ref={auraRef}

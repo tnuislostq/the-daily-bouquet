@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -10,13 +10,18 @@ import {
   Clock,
   Flower2,
   Gift,
+  Heart,
   HeartHandshake,
   MapPin,
   Search,
+  Share2,
   Sparkles,
   Star,
   Truck,
 } from "lucide-react";
+import { BundleBuilderSection } from "@/components/BundleBuilderSection";
+import { ExpressCountdown } from "@/components/ExpressCountdown";
+import { GiftConciergeModal } from "@/components/GiftConciergeModal";
 import { ProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
 import { useShop } from "@/context/ShopContext";
@@ -25,10 +30,14 @@ import type { Product } from "@/types/shop";
 
 interface HomeClientProps {
   initialProducts: Product[];
+  catalogProducts?: Product[];
   initialCategory?: string;
   initialOccasion?: string;
   initialDelivery?: string;
+  initialSort?: string;
   initialSearch?: string;
+  initialWishlistOnly?: boolean;
+  initialSharedSlugs?: string[];
 }
 
 const MARQUEE_ITEMS = [
@@ -81,24 +90,34 @@ const FAQS = [
 
 export function HomeClient({
   initialProducts,
+  catalogProducts,
   initialCategory = "all",
   initialOccasion = "all",
   initialDelivery = "all",
+  initialSort = "featured",
   initialSearch = "",
+  initialWishlistOnly = false,
+  initialSharedSlugs = [],
 }: HomeClientProps) {
-  const { deliveryLocation, setPincodeModalOpen } = useShop();
+  const { deliveryLocation, setPincodeModalOpen, wishlist } = useShop();
+  const fullCatalog = catalogProducts ?? initialProducts;
 
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [category, setCategory] = useState(initialCategory);
   const [occasion, setOccasion] = useState(initialOccasion);
   const [delivery, setDelivery] = useState(initialDelivery);
-  const [sort, setSort] = useState("featured");
+  const [sort, setSort] = useState(initialSort);
   const [search, setSearch] = useState(initialSearch);
+  const [wishlistOnly, setWishlistOnly] = useState(initialWishlistOnly);
+  const [sharedSlugs, setSharedSlugs] = useState<string[]>(initialSharedSlugs);
+  const [hintCopied, setHintCopied] = useState(false);
+  const [conciergeOpen, setConciergeOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const isFirstFetchRef = useRef(true);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -111,10 +130,25 @@ export function HomeClient({
     setCategory(initialCategory);
     setOccasion(initialOccasion);
     setDelivery(initialDelivery);
+    setSort(initialSort);
     setSearch(initialSearch);
-  }, [initialCategory, initialOccasion, initialDelivery, initialSearch]);
+    setWishlistOnly(initialWishlistOnly);
+    setSharedSlugs(initialSharedSlugs);
+  }, [
+    initialCategory,
+    initialOccasion,
+    initialDelivery,
+    initialSort,
+    initialSearch,
+    initialWishlistOnly,
+    initialSharedSlugs,
+  ]);
 
   useEffect(() => {
+    if (isFirstFetchRef.current) {
+      isFirstFetchRef.current = false;
+      return;
+    }
     let active = true;
     const fetchFiltered = async () => {
       setLoading(true);
@@ -149,6 +183,29 @@ export function HomeClient({
     setDelivery("all");
     setSort("featured");
     setSearch("");
+    setWishlistOnly(false);
+    setSharedSlugs([]);
+  };
+
+  const displayedProducts =
+    sharedSlugs.length > 0
+      ? fullCatalog.filter((p) => sharedSlugs.includes(p.slug))
+      : wishlistOnly
+      ? products.filter((p) => wishlist.includes(p.slug))
+      : products;
+
+  const handleCopyHintLink = async () => {
+    if (typeof window === "undefined" || wishlist.length === 0) return;
+    const url = `${window.location.origin}/?wishlist=1&shared=${encodeURIComponent(
+      wishlist.join(",")
+    )}#catalog`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setHintCopied(true);
+      setTimeout(() => setHintCopied(false), 2600);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   const handleHeroMove = (e: React.MouseEvent<HTMLElement>) => {
@@ -187,14 +244,19 @@ export function HomeClient({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-16 sm:py-14 lg:py-20 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Editorial Copy */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="animate-hero-enter inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-[#E5DDD0] shadow-sm text-xs sm:text-sm font-medium text-[#1C2320]">
-              <span className="w-2 h-2 rounded-full bg-[#C86446] animate-ping" />
-              <span>
-                Modern Floral Atelier • Same-Day in{" "}
-                <strong className="text-[#C86446]">
-                  {deliveryLocation?.city || "400+ Cities"}
-                </strong>
-              </span>
+            <div className="animate-hero-enter flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-[#E5DDD0] shadow-sm text-xs sm:text-sm font-medium text-[#1C2320]">
+                <span className="w-2 h-2 rounded-full bg-[#C86446] animate-ping" />
+                <span>
+                  Modern Floral Atelier • Same-Day in{" "}
+                  <strong className="text-[#C86446]">
+                    {deliveryLocation?.city || "400+ Cities"}
+                  </strong>
+                </span>
+              </div>
+              <div className="px-3.5 py-1.5 rounded-full bg-white border border-[#E5DDD0] shadow-sm">
+                <ExpressCountdown />
+              </div>
             </div>
 
             <h1 className="animate-hero-enter-delay-1 font-serif text-4xl sm:text-6xl lg:text-[64px] font-semibold leading-[1.03] tracking-tight text-[#1C2320]">
@@ -219,6 +281,15 @@ export function HomeClient({
                 Explore Today&apos;s Bouquets
                 <ArrowRight className="w-4 h-4" />
               </a>
+
+              <button
+                type="button"
+                onClick={() => setConciergeOpen(true)}
+                className="group inline-flex items-center gap-2 px-5 py-4 rounded-full bg-[#F5E4DC] border border-[#C86446]/40 hover:bg-[#C86446] hover:text-white text-[#1C2320] font-semibold text-sm sm:text-base shadow-sm transition-all"
+              >
+                <Sparkles className="w-4 h-4 text-[#C86446] group-hover:text-white transition-colors" />
+                Find My Gift Quiz
+              </button>
 
               <button
                 type="button"
@@ -281,8 +352,9 @@ export function HomeClient({
                 <p className="text-xs text-[#49534E]">Express Dispatch</p>
               </div>
               <div>
-                <p className="font-serif text-2xl sm:text-3xl font-bold text-[#1C2320]">
-                  4.9★
+                <p className="font-serif text-2xl sm:text-3xl font-bold text-[#1C2320] inline-flex items-center gap-1">
+                  <span>4.9</span>
+                  <Star className="w-4 h-4 sm:w-5 sm:h-5 fill-[#C86446] text-[#C86446] shrink-0" />
                 </p>
                 <p className="text-xs text-[#49534E]">18k+ Happy Gifters</p>
               </div>
@@ -310,13 +382,13 @@ export function HomeClient({
                   />
                 </defs>
                 <text
-                  fontSize="9.5"
+                  fontSize="8.2"
                   fontWeight="700"
-                  letterSpacing="2.8"
+                  letterSpacing="2"
                   fill="currentColor"
                 >
                   <textPath href="#circlePath">
-                    THE DAILY BOUQUET • FRESH CUT •
+                    THE DAILY BOUQUET • FRESH CUT •{" "}
                   </textPath>
                 </text>
               </svg>
@@ -356,7 +428,7 @@ export function HomeClient({
                     <Sparkles className="w-3 h-3" />
                     {activeSpotlight.tag} • {activeSpotlight.priceLabel}
                   </span>
-                  <p className="font-serif text-lg font-semibold text-[#1C2320] truncate">
+                  <p className="font-serif text-base sm:text-lg font-semibold text-[#1C2320] leading-snug">
                     {activeSpotlight.title}
                   </p>
                 </div>
@@ -450,9 +522,8 @@ export function HomeClient({
       </Reveal>
 
       {/* CATALOG & FILTER SECTION */}
-      <section id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-14">
-        <Reveal>
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+      <section id="catalog" className="scroll-mt-36 max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-14">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-[#C86446]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#C86446]" />
@@ -545,9 +616,30 @@ export function HomeClient({
               </button>
             ))}
 
+            {(wishlistOnly || wishlist.length > 0) && (
+              <button
+                type="button"
+                onClick={() => setWishlistOnly((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                  wishlistOnly
+                    ? "border-[#C86446] bg-[#C86446] text-white"
+                    : "border-[#E5DDD0] bg-white text-[#1C2320] hover:border-[#C86446]"
+                }`}
+              >
+                <Heart
+                  className={`w-3.5 h-3.5 ${
+                    wishlistOnly ? "fill-white text-white" : "text-[#C86446] fill-[#C86446]"
+                  }`}
+                />
+                Saved ({wishlist.length})
+              </button>
+            )}
+
             {(category !== "all" ||
               occasion !== "all" ||
               delivery !== "all" ||
+              wishlistOnly ||
+              sharedSlugs.length > 0 ||
               search.trim() !== "") && (
               <button
                 type="button"
@@ -558,7 +650,59 @@ export function HomeClient({
               </button>
             )}
           </div>
-        </Reveal>
+
+        {/* Shareable Wishlist / Shared Hint Banner */}
+        {(sharedSlugs.length > 0 || (wishlistOnly && wishlist.length > 0)) && (
+          <div className="mb-6 rounded-2xl bg-[#F5E4DC]/80 border border-[#C86446]/30 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#C86446]">
+                {sharedSlugs.length > 0
+                  ? "Dropped Floral Hint"
+                  : "Shareable Wishlist"}
+              </p>
+              <p className="text-sm font-medium text-[#1C2320]">
+                {sharedSlugs.length > 0
+                  ? `Showing ${displayedProducts.length} arrangement(s) shared with you.`
+                  : `Drop a hint to someone special with your ${wishlist.length} saved favorite(s).`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {wishlistOnly && wishlist.length > 0 && sharedSlugs.length === 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyHintLink()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1C2320] hover:bg-[#C86446] text-white text-xs font-semibold transition-colors"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    {hintCopied ? "Hint Link Copied!" : "Copy Drop-a-Hint Link"}
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `Here is my floral wish list from The Daily Bouquet: ${
+                        typeof window !== "undefined" ? window.location.origin : "https://the-daily-bouquet.vercel.app"
+                      }/?wishlist=1&shared=${wishlist.join(",")}#catalog`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#E5DDD0] hover:border-[#C86446] text-[#1C2320] text-xs font-semibold"
+                  >
+                    WhatsApp Hint
+                  </a>
+                </>
+              )}
+              {sharedSlugs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="px-4 py-2 rounded-full bg-[#1C2320] text-white text-xs font-semibold"
+                >
+                  Browse Full Collection
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Product Grid */}
         {loading ? (
@@ -570,14 +714,17 @@ export function HomeClient({
               />
             ))}
           </div>
-        ) : products.length === 0 ? (
+        ) : displayedProducts.length === 0 ? (
           <div className="text-center py-16 rounded-3xl border border-dashed border-[#E5DDD0] bg-white">
             <p className="font-serif text-2xl font-semibold text-[#1C2320]">
-              No matching arrangements found
+              {wishlistOnly
+                ? "Your saved favorites list is empty"
+                : "No matching arrangements found"}
             </p>
             <p className="text-sm text-[#49534E] mt-1">
-              Try clearing a filter or searching for roses, truffle cake, or
-              orchids.
+              {wishlistOnly
+                ? "Tap the heart icon on any arrangement to save it for later."
+                : "Try clearing a filter or searching for roses, truffle cake, or orchids."}
             </p>
             <button
               type="button"
@@ -589,14 +736,15 @@ export function HomeClient({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {products.map((product, idx) => (
-              <Reveal key={product.id} delay={(idx % 4) * 70}>
-                <ProductCard product={product} />
-              </Reveal>
+            {displayedProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         )}
       </section>
+
+      {/* INTERACTIVE TRIO BUNDLE COMPOSER */}
+      <BundleBuilderSection products={fullCatalog} />
 
       {/* ANIMATED 3-STEP EDITORIAL CRAFT TIMELINE */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14">
@@ -864,6 +1012,11 @@ export function HomeClient({
           </div>
         </Reveal>
       </section>
+      <GiftConciergeModal
+        open={conciergeOpen}
+        onClose={() => setConciergeOpen(false)}
+        products={fullCatalog}
+      />
     </div>
   );
 }

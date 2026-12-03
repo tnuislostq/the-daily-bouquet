@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -10,16 +10,27 @@ import {
   Gift,
   Lock,
   MapPin,
+  Printer,
+  QrCode,
   Sparkles,
   Tag,
 } from "lucide-react";
 import { useShop } from "@/context/ShopContext";
-import { DELIVERY_SLOTS } from "@/lib/catalog";
+import { checkPincodeServiceability, DELIVERY_SLOTS } from "@/lib/catalog";
 import type { Order } from "@/types/shop";
+
+interface SavedAddress {
+  label: string;
+  recipientName: string;
+  recipientPhone: string;
+  address: string;
+  pincode: string;
+}
 
 export default function CheckoutPage() {
   const {
     cart,
+    cartCount,
     cartSubtotal,
     clearCart,
     deliveryLocation,
@@ -33,16 +44,72 @@ export default function CheckoutPage() {
   const [recipientPhone, setRecipientPhone] = useState("");
   const [address, setAddress] = useState("");
   const [pincode, setPincode] = useState(deliveryLocation?.pincode || "110001");
-  const [deliveryDate, setDeliveryDate] = useState(
-    new Date().toISOString().slice(0, 10)
+  const [pincodeTouched, setPincodeTouched] = useState(false);
+
+  const nowLocal = new Date();
+  const formatLocalDate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  const todayStr = formatLocalDate(nowLocal);
+  const tomorrowStr = formatLocalDate(
+    new Date(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate() + 1)
   );
+
+  const [deliveryDate, setDeliveryDate] = useState(todayStr);
   const [deliverySlotId, setDeliverySlotId] = useState("fixed");
   const [giftMessage, setGiftMessage] = useState(
     cart.find((c) => c.giftMessage)?.giftMessage || ""
   );
+  const [anonymousSurprise, setAnonymousSurprise] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "card" | "cod">(
     "upi"
   );
+  const [upiId, setUpiId] = useState("bloom@okaxis");
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("tdb_saved_addresses_v1") || "[]"
+      ) as SavedAddress[];
+      if (Array.isArray(saved)) setSavedAddresses(saved.slice(0, 3));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!pincodeTouched && deliveryLocation?.pincode) {
+      setPincode(deliveryLocation.pincode);
+    }
+  }, [deliveryLocation?.pincode, pincodeTouched]);
+
+  useEffect(() => {
+    if (!giftMessage) {
+      const cartMsg = cart.find((c) => c.giftMessage)?.giftMessage;
+      if (cartMsg) setGiftMessage(cartMsg);
+    }
+  }, [cart, giftMessage]);
+
+  const pinPreview = pincode.trim()
+    ? checkPincodeServiceability(pincode)
+    : null;
+
+  useEffect(() => {
+    if (
+      pinPreview?.serviceable &&
+      ((deliverySlotId === "fixed" && !pinPreview.expressAvailable) ||
+        (deliverySlotId === "midnight" && !pinPreview.midnightAvailable))
+    ) {
+      setDeliverySlotId("standard");
+    }
+  }, [
+    deliverySlotId,
+    pinPreview?.serviceable,
+    pinPreview?.expressAvailable,
+    pinPreview?.midnightAvailable,
+  ]);
 
   // Coupon state
   const [couponInput, setCouponInput] = useState("");
@@ -57,6 +124,12 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    if (placedOrder) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [placedOrder]);
 
   const selectedSlot =
     DELIVERY_SLOTS.find((s) => s.id === deliverySlotId) ?? DELIVERY_SLOTS[0];
@@ -117,6 +190,8 @@ export default function CheckoutPage() {
           deliveryDate,
           deliverySlotId,
           giftMessage,
+          cardTheme: cart.find((c) => c.cardTheme)?.cardTheme || "linen",
+          anonymousSurprise,
           paymentMethod,
           couponCode: appliedCoupon?.code,
           items: cart.map((item) => ({
@@ -141,6 +216,30 @@ export default function CheckoutPage() {
             "ep_recent_orders_v1",
             JSON.stringify([data.order, ...prev].slice(0, 10))
           );
+
+          const nextAddr: SavedAddress = {
+            label: `${data.order.recipientName} • ${data.order.city}`,
+            recipientName: data.order.recipientName,
+            recipientPhone: data.order.recipientPhone,
+            address: data.order.address,
+            pincode: data.order.pincode,
+          };
+          const prevAddrs = JSON.parse(
+            localStorage.getItem("tdb_saved_addresses_v1") || "[]"
+          ) as SavedAddress[];
+          const mergedAddrs = [
+            nextAddr,
+            ...prevAddrs.filter(
+              (a) =>
+                a.address.toLowerCase() !== nextAddr.address.toLowerCase() ||
+                a.pincode !== nextAddr.pincode
+            ),
+          ].slice(0, 3);
+          localStorage.setItem(
+            "tdb_saved_addresses_v1",
+            JSON.stringify(mergedAddrs)
+          );
+          setSavedAddresses(mergedAddrs);
         } catch {
           // ignore
         }
@@ -169,7 +268,7 @@ export default function CheckoutPage() {
             </h1>
             <p className="text-sm text-white/85 mt-2">
               Order ID:{" "}
-              <strong className="text-white">{placedOrder.orderNumber}</strong> â€¢
+              <strong className="text-white">{placedOrder.orderNumber}</strong> •
               Routed to our {placedOrder.city} florist studio
             </p>
           </div>
@@ -180,18 +279,18 @@ export default function CheckoutPage() {
                 <p className="text-xs font-bold uppercase text-[#1C2320]/60">
                   Recipient &amp; Address
                 </p>
-                <p className="font-semibold text-[#11241D] mt-1">
+                <p className="font-semibold text-[#1C2320] mt-1">
                   {placedOrder.recipientName} ({placedOrder.recipientPhone})
                 </p>
                 <p className="text-xs text-[#1C2320]/80 mt-0.5">
-                  {placedOrder.address}, {placedOrder.city} â€“ {placedOrder.pincode}
+                  {placedOrder.address}, {placedOrder.city} – {placedOrder.pincode}
                 </p>
               </div>
               <div>
                 <p className="text-xs font-bold uppercase text-[#1C2320]/60">
                   Scheduled Delivery
                 </p>
-                <p className="font-semibold text-[#11241D] mt-1">
+                <p className="font-semibold text-[#1C2320] mt-1">
                   {placedOrder.deliveryDate}
                 </p>
                 <p className="text-xs text-[#1C2320]/80 mt-0.5">
@@ -201,7 +300,12 @@ export default function CheckoutPage() {
             </div>
 
             <div className="space-y-3">
-              {placedOrder.items.map((item, idx) => (
+              {placedOrder.items.map((item, idx) => {
+                const addOnSum = (item.addOns || []).reduce(
+                  (s, a) => s + a.price,
+                  0
+                );
+                return (
                 <div
                   key={`${item.slug}-${idx}`}
                   className="flex items-center justify-between gap-3 py-2 border-b border-[#1C2320]/10"
@@ -213,32 +317,51 @@ export default function CheckoutPage() {
                       className="w-12 h-12 rounded-xl object-cover"
                     />
                     <div>
-                      <p className="text-sm font-semibold text-[#11241D]">
-                        {item.name} Ã— {item.quantity}
+                      <p className="text-sm font-semibold text-[#1C2320]">
+                        {item.name} × {item.quantity}
                       </p>
                       <p className="text-xs text-[#1C2320]/70">
                         {item.variantLabel}
                       </p>
+                      {item.addOns && item.addOns.length > 0 && (
+                        <p className="text-xs text-[#C86446] font-medium">
+                          + {item.addOns.map((a) => a.name).join(", ")}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <span className="text-sm font-bold text-[#1C2320]">
-                    {formatPrice(item.unitPrice * item.quantity)}
+                    {formatPrice((item.unitPrice + addOnSum) * item.quantity)}
                   </span>
                 </div>
-              ))}
+                );
+              })}
               <div className="flex items-center justify-between pt-2 text-base font-bold text-[#1C2320]">
                 <span>Total Paid ({placedOrder.paymentMethod.toUpperCase()})</span>
                 <span>{formatPrice(placedOrder.total)}</span>
               </div>
+              {placedOrder.anonymousSurprise && (
+                <p className="text-xs font-semibold text-[#C86446] bg-[#F5E4DC] px-3 py-1.5 rounded-lg">
+                  Anonymous Surprise Enabled — your sender name will stay hidden on the recipient card.
+                </p>
+              )}
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <div className="no-print flex flex-col sm:flex-row gap-3 pt-2">
               <Link
                 href={`/track?order=${encodeURIComponent(placedOrder.orderNumber)}`}
                 className="flex-1 py-3.5 px-6 rounded-full bg-[#1C2320] hover:bg-[#AE5034] text-white text-sm font-semibold text-center transition-colors"
               >
                 Track Live Order Status
               </Link>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full border border-[#1C2320]/25 text-[#1C2320] hover:bg-[#FAF7F2] text-sm font-semibold transition-colors"
+              >
+                <Printer className="w-4 h-4" />
+                Print Receipt
+              </button>
               <Link
                 href="/"
                 className="flex-1 py-3.5 px-6 rounded-full border border-[#1C2320]/25 text-[#1C2320] hover:bg-[#F5E4DC] text-sm font-semibold text-center transition-colors"
@@ -339,6 +462,32 @@ export default function CheckoutPage() {
               </span>
             </div>
 
+            {savedAddresses.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#6D7E6E]">
+                  One-Tap Saved Addresses
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {savedAddresses.map((addr, idx) => (
+                    <button
+                      key={`${addr.pincode}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setRecipientName(addr.recipientName);
+                        setRecipientPhone(addr.recipientPhone);
+                        setAddress(addr.address);
+                        setPincodeTouched(true);
+                        setPincode(addr.pincode);
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DDD0] hover:border-[#C86446] text-xs font-semibold text-[#1C2320] transition-colors"
+                    >
+                      {addr.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <input
                 type="text"
@@ -375,18 +524,57 @@ export default function CheckoutPage() {
                   type="text"
                   required
                   value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
+                  onChange={(e) => {
+                    setPincodeTouched(true);
+                    setPincode(e.target.value);
+                  }}
                   placeholder="e.g. 110001"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#1C2320]/20 text-sm focus:outline-none focus:border-[#1C2320]"
                 />
+                {pinPreview && (
+                  <p
+                    className={`text-[11px] font-medium mt-1 ${
+                      pinPreview.serviceable ? "text-[#6D7E6E]" : "text-red-600"
+                    }`}
+                  >
+                    {pinPreview.serviceable
+                      ? `✓ Deliverable to ${pinPreview.city} (est. ${pinPreview.estimatedMinutes} mins)`
+                      : "Enter a valid 5 or 6 digit delivery pincode"}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#1C2320]/75 mb-1">
                   Delivery Date *
                 </label>
+                <div className="flex gap-1.5 mb-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryDate(todayStr)}
+                    className={`flex-1 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                      deliveryDate === todayStr
+                        ? "bg-[#1C2320] text-white border-[#1C2320]"
+                        : "bg-[#FAF7F2] text-[#1C2320] border-[#E5DDD0]"
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryDate(tomorrowStr)}
+                    className={`flex-1 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                      deliveryDate === tomorrowStr
+                        ? "bg-[#1C2320] text-white border-[#1C2320]"
+                        : "bg-[#FAF7F2] text-[#1C2320] border-[#E5DDD0]"
+                    }`}
+                  >
+                    Tomorrow
+                  </button>
+                </div>
                 <input
                   type="date"
                   required
+                  min={todayStr}
                   value={deliveryDate}
                   onChange={(e) => setDeliveryDate(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#1C2320]/20 text-sm focus:outline-none focus:border-[#1C2320]"
@@ -400,13 +588,18 @@ export default function CheckoutPage() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {DELIVERY_SLOTS.map((slot) => {
-                  const active = slot.id === deliverySlotId;
+                  const unavailableForPin =
+                    Boolean(pinPreview?.serviceable) &&
+                    ((slot.id === "fixed" && !pinPreview?.expressAvailable) ||
+                      (slot.id === "midnight" && !pinPreview?.midnightAvailable));
+                  const active = slot.id === deliverySlotId && !unavailableForPin;
                   return (
                     <button
                       key={slot.id}
                       type="button"
+                      disabled={unavailableForPin}
                       onClick={() => setDeliverySlotId(slot.id)}
-                      className={`p-3 rounded-2xl border text-left transition-all ${
+                      className={`p-3 rounded-2xl border text-left transition-all disabled:opacity-45 disabled:cursor-not-allowed ${
                         active
                           ? "border-[#1C2320] bg-[#F5E4DC] ring-1 ring-[#1C2320]"
                           : "border-[#1C2320]/15 bg-white hover:border-[#1C2320]/45"
@@ -416,10 +609,16 @@ export default function CheckoutPage() {
                         <span className="text-xs font-bold text-[#1C2320]">
                           {slot.label}
                         </span>
-                        {slot.tag && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#C86446] text-white text-[10px] font-bold">
-                            {slot.tag}
+                        {unavailableForPin ? (
+                          <span className="px-2 py-0.5 rounded-full bg-gray-200 text-[#49534E] text-[10px] font-bold">
+                            Metro Only
                           </span>
+                        ) : (
+                          slot.tag && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#C86446] text-white text-[10px] font-bold">
+                              {slot.tag}
+                            </span>
+                          )
                         )}
                       </div>
                       <div className="flex items-center justify-between mt-1 text-xs text-[#1C2320]/75">
@@ -427,7 +626,7 @@ export default function CheckoutPage() {
                           <Clock className="w-3 h-3" />
                           {slot.window}
                         </span>
-                        <span className="font-bold text-[#11241D]">
+                        <span className="font-bold text-[#1C2320]">
                           {slot.fee === 0 ? "Free" : formatPrice(slot.fee)}
                         </span>
                       </div>
@@ -448,6 +647,15 @@ export default function CheckoutPage() {
                 placeholder="Happy Birthday! May your day bloom with joy..."
                 className="w-full px-4 py-2.5 rounded-xl border border-[#1C2320]/20 text-sm focus:outline-none focus:border-[#1C2320]"
               />
+              <label className="flex items-center gap-2.5 mt-3 text-xs font-semibold text-[#1C2320] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={anonymousSurprise}
+                  onChange={(e) => setAnonymousSurprise(e.target.checked)}
+                  className="w-4 h-4 accent-[#C86446]"
+                />
+                Send Anonymously (keep my name secret on the recipient enclosure card)
+              </label>
             </div>
           </section>
 
@@ -479,6 +687,40 @@ export default function CheckoutPage() {
                 </button>
               ))}
             </div>
+
+            {paymentMethod === "upi" && (
+              <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DDD0] p-4 flex flex-col sm:flex-row items-center gap-4">
+                <div className="w-20 h-20 rounded-xl bg-white border border-[#E5DDD0] flex items-center justify-center shrink-0">
+                  <QrCode className="w-12 h-12 text-[#1C2320]" />
+                </div>
+                <div className="flex-1 w-full space-y-2">
+                  <p className="text-xs font-bold text-[#1C2320]">
+                    Instant UPI Collect (GPay • PhonePe • Paytm)
+                  </p>
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    placeholder="Enter your UPI ID (e.g. name@okaxis)"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#E5DDD0] bg-white text-xs focus:outline-none focus:border-[#C86446]"
+                  />
+                  <p className="text-[11px] text-[#6D7E6E]">
+                    Interactive portfolio checkout preview — no real charge is processed.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {paymentMethod === "card" && (
+              <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DDD0] p-4 space-y-2">
+                <p className="text-xs font-bold text-[#1C2320]">
+                  Visa • Mastercard • RuPay • Amex Accepted
+                </p>
+                <p className="text-[11px] text-[#49534E]">
+                  Simulated tokenized card checkout for portfolio demonstration. No card details are stored or charged.
+                </p>
+              </div>
+            )}
           </section>
         </div>
 
@@ -486,7 +728,9 @@ export default function CheckoutPage() {
         <div className="lg:col-span-5">
           <div className="sticky top-28 rounded-3xl border border-[#1C2320]/15 bg-[#FAF7F2] p-6 space-y-5 shadow-sm">
             <h2 className="font-serif text-xl font-bold text-[#1C2320]">
-              Order Summary ({cart.length})
+              Order Summary ({cart.length}{" "}
+              {cart.length === 1 ? "gift" : "gifts"} • {cartCount}{" "}
+              {cartCount === 1 ? "unit" : "units"})
             </h2>
 
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
@@ -504,8 +748,8 @@ export default function CheckoutPage() {
                         className="w-14 h-14 rounded-xl object-cover shrink-0"
                       />
                       <div>
-                        <p className="text-xs font-bold text-[#11241D]">
-                          {item.name} Ã— {item.quantity}
+                        <p className="text-xs font-bold text-[#1C2320]">
+                          {item.name} × {item.quantity}
                         </p>
                         <p className="text-[11px] text-[#1C2320]/70">
                           {item.variantLabel}
@@ -594,12 +838,12 @@ export default function CheckoutPage() {
               <Sparkles className="w-4 h-4 text-[#C86446]" />
               {submitting
                 ? "Confirming Order..."
-                : `Confirm & Place Order â€¢ ${formatPrice(finalTotal)}`}
+                : `Confirm & Place Order • ${formatPrice(finalTotal)}`}
             </button>
 
             <p className="text-[11px] text-center text-[#1C2320]/65 flex items-center justify-center gap-1">
               <Lock className="w-3 h-3" />
-              256-bit Encrypted Checkout â€¢ Instant Florist Dispatch
+              256-bit Encrypted Checkout • Instant Florist Dispatch
             </p>
           </div>
         </div>
